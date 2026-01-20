@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Monitor en Línea - Mock Centrality</title>
+  <style>
+    :root{
+      --bg:#f3f5f7;
+      --panel:#ffffff;
+      --ink:#1f2a37;
+      --muted:#6b7280;
+      --line:#e5e7eb;
+      --topbar:#2f3b46;
+      --accent:#2563eb;
+      --ok:#22c55e;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --shadow:0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
+      --radius:10px;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--ink);
+      background:#fff;
+    }
+
+    /* === Page header (Monitor en Línea + logo) === */
+    .page{
+      width: 100%;
+      background:#fff;
+    }
+    .page-header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:24px 28px 10px;
+    }
+    .page-header h1{
+      margin:0;
+      font-size:22px;
+      font-weight:700;
+      color:#0f172a;
+    }
+    .logo{
+      display:flex; align-items:center; gap:10px;
+      color:#4c1d95;
+      font-weight:800;
+      font-size:34px;
+      letter-spacing:-.5px;
+      user-select:none;
+    }
+    .logo .mark{
+      width:44px;height:44px;border-radius:12px;
+      background: conic-gradient(from 180deg, #7c3aed, #5b21b6, #7c3aed);
+      position:relative;
+      box-shadow: inset 0 0 0 8px rgba(255,255,255,.7);
+    }
+    .divider{
+      height:2px; background:#1f2937; opacity:.12; margin:0 28px 12px;
+    }
+
+    /* === App frame (Centrality-like) === */
+    .app{
+      background:var(--bg);
+      border-top:1px solid var(--line);
+      padding:0;
+    }
+    .topbar{
+      height:44px;
+      background:var(--topbar);
+      color:#e5e7eb;
+      display:flex;
+      align-items:center;
+      padding:0 14px;
+      gap:10px;
+      font-size:13px;
+    }
+    .topbar .title{
+      font-weight:700;
+      margin-right:auto;
+      display:flex; flex-direction:column; line-height:1.05;
+    }
+    .topbar .title span{font-weight:600; opacity:.85; font-size:11px}
+    .topbar .right{
+      display:flex; align-items:center; gap:10px;
+      opacity:.9;
+    }
+    .pill{
+      background:rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.12);
+      padding:6px 10px;
+      border-radius:8px;
+      font-size:12px;
+      white-space:nowrap;
+    }
+
+    /* Tab row */
+    .tabs{
+      display:flex;
+      gap:8px;
+      padding:10px 12px;
+      background:#f8fafc;
+      border-bottom:1px solid var(--line);
+    }
+    .tab{
+      display:flex; align-items:center; gap:8px;
+      padding:8px 10px;
+      border:1px solid var(--line);
+      background:#fff;
+      border-radius:8px;
+      font-size:12px;
+      color:#374151;
+      box-shadow:0 1px 0 rgba(0,0,0,.02);
+    }
+    .tab .badge{
+      background:#ef4444;
+      color:#fff;
+      font-size:11px;
+      border-radius:999px;
+      padding:2px 7px;
+      font-weight:700;
+    }
+    .tab.active{
+      border-color:#93c5fd;
+      background:#eaf2ff;
+      color:#1d4ed8;
+      font-weight:700;
+    }
+
+    /* Content split */
+    .content{
+      display:grid;
+      grid-template-columns: 260px 1fr;
+      gap:12px;
+      padding:12px;
+    }
+
+    /* Left filter panel */
+    .filters{
+      background:#fff;
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:12px;
+      height: calc(100vh - 190px);
+      min-height: 540px;
+      position:sticky;
+      top:12px;
+      overflow:auto;
+    }
+    .filters h2{
+      font-size:13px;
+      margin:0 0 10px;
+      color:#111827;
+    }
+    .field{
+      margin-bottom:10px;
+    }
+    .label{
+      font-size:12px;
+      color:#4b5563;
+      margin-bottom:6px;
+    }
+    .select, .input{
+      width:100%;
+      border:1px solid var(--line);
+      border-radius:8px;
+      padding:8px 10px;
+      font-size:12px;
+      background:#f9fafb;
+      color:#111827;
+      outline:none;
+    }
+    .checklist{
+      border:1px solid var(--line);
+      border-radius:8px;
+      padding:10px;
+      background:#fff;
+    }
+    .checklist ul{
+      margin:0;
+      padding-left:18px;
+      font-size:12px;
+      color:#111827;
+    }
+    .checklist li{ margin:6px 0; }
+    .btn{
+      width:100%;
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid #93c5fd;
+      background:#eaf2ff;
+      color:#1d4ed8;
+      font-weight:800;
+      cursor:pointer;
+      margin-top:10px;
+    }
+
+    /* Main dashboard grid */
+    .dash{
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap:12px;
+      align-content:start;
+    }
+    .card{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:12px;
+      min-height:120px;
+    }
+    .card h3{
+      margin:0 0 8px;
+      font-size:12px;
+      color:#374151;
+      font-weight:800;
+      letter-spacing:.2px;
+    }
+    .sub{
+      font-size:11px;
+      color:var(--muted);
+      margin-top:-2px;
+      margin-bottom:8px;
+    }
+
+    /* Grid placement (matches the screenshot layout) */
+    .c-recursos      { grid-column: 1 / span 3; }
+    .c-docs          { grid-column: 4 / span 2; }
+    .c-dispon        { grid-column: 6 / span 3; }
+    .c-prod          { grid-column: 9 / span 2; }
+    .c-comp-op       { grid-column: 11 / span 2; }
+
+    .c-t-asig        { grid-column: 1 / span 4; min-height:90px;}
+    .c-t-conc        { grid-column: 5 / span 4; min-height:90px;}
+    .c-t-espera      { grid-column: 9 / span 2; min-height:90px;}
+
+    .c-pt            { grid-column: 9 / span 2; grid-row: 3; min-height:190px;}
+    .c-ocup          { grid-column: 11 / span 2; grid-row: 3; min-height:190px;}
+
+    .c-conc-hoy      { grid-column: 1 / span 4; min-height:210px;}
+    .c-docs-abiertos { grid-column: 5 / span 2; min-height:210px;}
+    .c-tareas-dia    { grid-column: 7 / span 4; min-height:210px;}
+    .c-kpi-ejec      { grid-column: 11 / span 2; min-height:210px;}
+
+    /* Small helpers */
+    .big-number{
+      font-size:46px;
+      font-weight:900;
+      color:#1d4ed8;
+      text-align:center;
+      margin-top:18px;
+    }
+    .time{
+      font-size:38px;
+      font-weight:900;
+      color:#1d4ed8;
+      text-align:center;
+      letter-spacing:1px;
+      margin-top:8px;
+    }
+    .center{ text-align:center; }
+
+    /* Fake pie chart */
+    .pie-wrap{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:12px;
+      margin-top:6px;
+    }
+    .pie{
+      width:88px; height:88px; border-radius:50%;
+      background: conic-gradient(#2563eb 0 52%, #22c55e 52% 74%, #f59e0b 74% 92%, #e5e7eb 92% 100%);
+      border:1px solid var(--line);
+    }
+    .legend{
+      display:grid;
+      gap:6px;
+      font-size:11px;
+      color:#374151;
+    }
+    .dot{
+      width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:8px;
+    }
+
+    /* Productivity card (120%) */
+    .prod{
+      display:flex; flex-direction:column; gap:10px;
+      align-items:center;
+      justify-content:flex-start;
+    }
+    .prod .pct{
+      font-size:54px;
+      font-weight:950;
+      color: var(--ok);
+      margin-top:4px;
+      line-height:1;
+    }
+    .mini-bars{
+      width:100%;
+      display:flex;
+      align-items:flex-end;
+      gap:10px;
+      justify-content:space-between;
+      padding:6px 6px 2px;
+      border-top:1px dashed var(--line);
+      margin-top:4px;
+    }
+    .mini-bars .b{
+      width:20%;
+      border-radius:6px 6px 2px 2px;
+      border:1px solid var(--line);
+      background:#fff;
+      position:relative;
+      height:76px;
+      overflow:hidden;
+    }
+    .mini-bars .b::before{
+      content:"";
+      position:absolute; left:0; right:0; bottom:0;
+      height:var(--h);
+      background:var(--c);
+    }
+    .mini-bars .lbl{
+      text-align:center;
+      font-size:10px;
+      color:#374151;
+      margin-top:4px;
+      width:20%;
+    }
+
+    /* Complexity operational card */
+    .comp-op .level{
+      font-size:34px;
+      font-weight:950;
+      color: var(--warn);
+      margin:10px 0 8px;
+    }
+    .meter{
+      height:10px;
+      border-radius:999px;
+      background: linear-gradient(90deg, var(--ok), var(--warn), var(--bad));
+      border:1px solid var(--line);
+      overflow:hidden;
+    }
+    .meter .pin{
+      height:100%;
+      width:34%;
+      background:rgba(255,255,255,.35);
+      border-right:2px solid rgba(17,24,39,.35);
+    }
+
+    /* PT Complexity bar chart */
+    .bar-chart{
+      margin-top:10px;
+      display:flex;
+      gap:14px;
+      align-items:flex-end;
+      justify-content:space-between;
+      height:120px;
+      padding:0 6px 4px;
+      border-top:1px dashed var(--line);
+    }
+    .bar{
+      width:18%;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:flex-end;
+      gap:6px;
+    }
+    .bar .val{
+      font-size:11px;
+      font-weight:900;
+      color:#111827;
+    }
+    .bar .col{
+      width:100%;
+      height: var(--h);
+      border-radius:8px 8px 4px 4px;
+      border:1px solid var(--line);
+      background: var(--c);
+    }
+    .bar .name{
+      font-size:11px;
+      color:#111827;
+    }
+
+    /* Occupation KPI */
+    .occup{
+      display:flex;
+      flex-direction:column;
+      align-items:flex-start;
+      justify-content:flex-start;
+      height:100%;
+    }
+    .occup .pct{
+      font-size:54px;
+      font-weight:950;
+      color: var(--ok);
+      margin-top:14px;
+    }
+    .spark{
+      margin-top:auto;
+      width:100%;
+      height:34px;
+      border-top:1px solid var(--line);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .spark .line{
+      width:82%;
+      height:6px;
+      border-radius:999px;
+      background:#1d4ed8;
+      opacity:.55;
+    }
+
+    /* Concurrencia hoy (green/red blocks) */
+    .split-box{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      margin-top:10px;
+    }
+    .block{
+      border-radius:12px;
+      padding:12px;
+      border:1px solid var(--line);
+      min-height:110px;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+    }
+    .block .k{
+      font-size:38px;
+      font-weight:950;
+      color:#111827;
+      text-align:center;
+    }
+    .block .t{
+      text-align:center;
+      font-size:12px;
+      font-weight:800;
+      color:#111827;
+      opacity:.9;
+    }
+
+    /* Tareas del día mini bars */
+    .tasks-bars{
+      display:flex;
+      align-items:flex-end;
+      gap:12px;
+      height:120px;
+      margin-top:10px;
+      padding-top:10px;
+      border-top:1px dashed var(--line);
+    }
+    .tasks-bars .tb{
+      flex:1;
+      border:1px solid var(--line);
+      border-radius:10px 10px 6px 6px;
+      position:relative;
+      overflow:hidden;
+      height:100%;
+      background:#fff;
+    }
+    .tasks-bars .tb::before{
+      content:"";
+      position:absolute; left:0; right:0; bottom:0;
+      height:var(--h);
+      background:var(--c);
+    }
+    .tasks-bars .num{
+      position:absolute;
+      top:8px; right:10px;
+      font-weight:950;
+      color:#0f172a;
+    }
+    .tasks-bars .nm{
+      position:absolute;
+      left:10px; bottom:8px;
+      font-size:11px;
+      font-weight:800;
+      color:#0f172a;
+      opacity:.9;
+    }
+
+    /* KPI ejecución (efectividad, TME, etc.) */
+    .kpi-row{
+      display:flex;
+      align-items:baseline;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .kpi-row .big{
+      font-size:34px;
+      font-weight:950;
+      color:#1d4ed8;
+    }
+    .kpi-row .lbl{
+      font-size:11px;
+      color:var(--muted);
+      font-weight:800;
+    }
+    .kpi-col{
+      margin-top:12px;
+      border-top:1px dashed var(--line);
+      padding-top:12px;
+      display:grid;
+      gap:10px;
+    }
+    .mini-kpi{
+      display:flex; justify-content:space-between; align-items:baseline;
+      font-size:12px;
+      color:#111827;
+    }
+    .mini-kpi .v{
+      font-weight:950;
+      color:#0f172a;
+    }
+
+    /* Responsiveness */
+    @media (max-width:1200px){
+      .content{ grid-template-columns: 1fr; }
+      .filters{ position:relative; height:auto; min-height: unset; }
+      .dash{ grid-template-columns: repeat(6, 1fr); }
+      .c-recursos{grid-column:1 / span 3}
+      .c-docs{grid-column:4 / span 3}
+      .c-dispon{grid-column:1 / span 3}
+      .c-prod{grid-column:4 / span 3}
+      .c-comp-op{grid-column:1 / span 6}
+      .c-t-asig,.c-t-conc,.c-t-espera,.c-pt,.c-ocup,.c-conc-hoy,.c-docs-abiertos,.c-tareas-dia,.c-kpi-ejec{grid-column:1 / span 6}
+      .c-pt,.c-ocup{grid-row:auto}
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-header">
+      <h1>Monitor en Línea</h1>
+      <div class="logo" aria-label="grupo saesa">
+        <div class="mark" aria-hidden="true"></div>
+        <div>
+          <div style="font-size:18px; font-weight:800; color:#6d28d9; line-height:1;">grupo</div>
+          <div style="font-size:34px; font-weight:950; color:#5b21b6; line-height:1;">saesa</div>
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+
+    <div class="app">
+      <div class="topbar">
+        <div style="width:18px;height:18px;border-radius:6px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2)"></div>
+        <div class="title">
+          Despacho automático
+          <span>Consola de supervisión</span>
+        </div>
+        <div class="right">
+          <div class="pill">Anachronics SRL</div>
+          <div class="pill">Unidad Organizativa</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab">Pendientes de supervisión <span class="badge">0</span></div>
+        <div class="tab">En despacho automático <span class="badge">21</span></div>
+        <div class="tab">Solicitudes de cambio de disponibilidad <span class="badge">0</span></div>
+        <div class="tab">Configuración</div>
+        <div class="tab active">Monitor operacional</div>
+      </div>
+
+      <div class="content">
+        <!-- LEFT FILTERS -->
+        <aside class="filters">
+          <h2>Filtros</h2>
+
+          <div class="field">
+            <div class="label">COZ:</div>
+            <select class="select">
+              <option>—</option>
+              <option>CCD SUR</option>
+              <option>CCD NORTE</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <div class="label">Comunas:</div>
+            <input class="input" placeholder="Buscar comuna..." />
+          </div>
+
+          <div class="field">
+            <div class="label">Ventana:</div>
+            <select class="select">
+              <option>3 días</option>
+              <option>1 día</option>
+              <option>7 días</option>
+            </select>
+          </div>
+
+          <div class="checklist">
+            <ul>
+              <li>CCD</li>
+              <li>Zonal</li>
+              <li>Comunas (Multiselección)</li>
+              <li>Brigadas Activas (Tipo de Brigada)</li>
+              <li>Despacho Automático (Sí/No)</li>
+              <li>Analista</li>
+              <li>Tipo Requerimiento (Comercial, Mant., Planificado, Roce, Técnico)</li>
+            </ul>
+          </div>
+
+          <button class="btn" type="button">Aplicar</button>
+        </aside>
+
+        <!-- MAIN DASHBOARD -->
+        <main class="dash">
+          <!-- Recursos -->
+          <section class="card c-recursos">
+            <h3>Recursos</h3>
+            <div class="sub">Brigadas activas</div>
+            <div class="pie-wrap">
+              <div class="pie" aria-label="Brigadas activas"></div>
+              <div class="legend">
+                <div><span class="dot" style="background:#2563eb"></span>Jefe de Faena</div>
+                <div><span class="dot" style="background:#22c55e"></span>Jefe Turno</div>
+                <div><span class="dot" style="background:#f59e0b"></span>Guardia SAE</div>
+                <div><span class="dot" style="background:#e5e7eb"></span>Apoyo Contingencia</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Documentos despachados -->
+          <section class="card c-docs">
+            <h3>Documentos despachados</h3>
+            <div class="big-number">180</div>
+          </section>
+
+          <!-- Disponibilidad brigadas -->
+          <section class="card c-dispon">
+            <h3>Disponibilidad de brigadas</h3>
+            <div class="pie-wrap">
+              <div class="pie" style="background:conic-gradient(#f59e0b 0 62%, #2563eb 62% 100%);" aria-label="Disponibilidad"></div>
+              <div class="legend">
+                <div><span class="dot" style="background:#2563eb"></span>En turno</div>
+                <div><span class="dot" style="background:#22c55e"></span>Por terminar turno</div>
+                <div><span class="dot" style="background:#ef4444"></span>Extensión solicitada</div>
+                <div><span class="dot" style="background:#94a3b8"></span>En pausa</div>
+                <div><span class="dot" style="background:#f59e0b"></span>Fuera de turno</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Productividad -->
+          <section class="card c-prod">
+            <h3 class="center">Productividad (%)</h3>
+            <div class="prod">
+              <div class="pct">120%</div>
+
+              <div style="width:100%; font-size:11px; color:var(--muted); font-weight:800; text-align:right; margin-top:-6px;">
+                &lt; .5
+              </div>
+
+              <div class="mini-bars" aria-label="Mini barras productividad">
+                <div class="b" style="--h:28%;--c:#2563eb"></div>
+                <div class="b" style="--h:72%;--c:#22c55e"></div>
+                <div class="b" style="--h:48%;--c:#f59e0b"></div>
+                <div class="b" style="--h:58%;--c:#ef4444"></div>
+              </div>
+
+              <div style="display:flex; width:100%; justify-content:space-between;">
+                <div class="lbl" style="width:20%;">A</div>
+                <div class="lbl" style="width:20%;">Verde</div>
+                <div class="lbl" style="width:20%;">Tipo</div>
+                <div class="lbl" style="width:20%;">Acceso</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Complejidad operacional -->
+          <section class="card c-comp-op comp-op">
+            <h3>Complejidad operacional</h3>
+            <div class="sub">(tareas activas + fallas nuevas) / brigadas disponibles</div>
+            <div class="level">ALTA</div>
+            <div class="sub"><b>Verde</b> &lt;4 · <b>Amarillo</b> 4–6 · <b>Rojo</b> &gt;6</div>
+            <div class="meter" aria-label="nivel actual">
+              <div class="pin" title="Nivel actual"></div>
+            </div>
+            <div class="sub" style="margin-top:8px;"><b>Nivel actual</b></div>
+          </section>
+
+          <!-- Tiempo medio asignación -->
+          <section class="card c-t-asig">
+            <h3>Tiempo</h3>
+            <div class="sub">Tiempo medio de asignación de brigada</div>
+            <div class="time">01:15:27</div>
+          </section>
+
+          <!-- Tiempo concurrencia -->
+          <section class="card c-t-conc">
+            <h3>&nbsp;</h3>
+            <div class="sub">Tiempo de concurrencia a falla</div>
+            <div class="time">02:47:51</div>
+          </section>
+
+          <!-- Tiempo espera -->
+          <section class="card c-t-espera">
+            <h3>&nbsp;</h3>
+            <div class="sub">Tiempo medio de espera</div>
+            <div class="time">03:14:22</div>
+          </section>
+
+          <!-- Grafico complejidad PT -->
+          <section class="card c-pt">
+            <h3 class="center">Grafico complejidad de PT</h3>
+
+            <div class="bar-chart" aria-label="Barras complejidad PT">
+              <div class="bar">
+                <div class="val">377</div>
+                <div class="col" style="--h:92%;--c:#2563eb"></div>
+                <div class="name">Tipo A</div>
+              </div>
+              <div class="bar">
+                <div class="val">24</div>
+                <div class="col" style="--h:34%;--c:#22c55e"></div>
+                <div class="name">Tipo B</div>
+              </div>
+              <div class="bar">
+                <div class="val">4</div>
+                <div class="col" style="--h:18%;--c:#f59e0b"></div>
+                <div class="name">Tipo C</div>
+              </div>
+              <div class="bar">
+                <div class="val">1</div>
+                <div class="col" style="--h:12%;--c:#ef4444"></div>
+                <div class="name">Tipo D</div>
+              </div>
+              <div class="bar">
+                <div class="val">3</div>
+                <div class="col" style="--h:16%;--c:#94a3b8"></div>
+                <div class="name">Acotadas</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Ocupación KPI -->
+          <section class="card c-ocup">
+            <h3>Ocupación KPI</h3>
+            <div class="occup">
+              <div class="pct">80%</div>
+              <div class="spark" aria-label="sparkline">
+                <div class="line"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Concurrencia ante fallas (hoy) -->
+          <section class="card c-conc-hoy">
+            <h3>Requerimientos</h3>
+            <div style="font-weight:900;color:#0f172a;">Concurrencia ante fallas (hoy)</div>
+            <div class="sub">Dentro / Fuera de plazo</div>
+            <div class="split-box">
+              <div class="block" style="background:rgba(34,197,94,.12);">
+                <div class="k"> </div>
+                <div class="t">Dentro</div>
+              </div>
+              <div class="block" style="background:rgba(239,68,68,.12);">
+                <div class="k">9</div>
+                <div class="t">Fuera</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Documentos abiertos -->
+          <section class="card c-docs-abiertos">
+            <h3>Documentos abiertos</h3>
+            <div class="pie-wrap" style="margin-top:18px;">
+              <div class="pie" style="background:conic-gradient(#14b8a6 0 84%, #2563eb 84% 93%, #f59e0b 93% 100%);" aria-label="Docs abiertos"></div>
+              <div class="legend">
+                <div><span class="dot" style="background:#14b8a6"></span>Arribado</div>
+                <div><span class="dot" style="background:#2563eb"></span>Despachado</div>
+                <div><span class="dot" style="background:#f59e0b"></span>Asignado</div>
+                <div><span class="dot" style="background:#94a3b8"></span>En bandeja</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tareas del día -->
+          <section class="card c-tareas-dia">
+            <h3>Tareas del día</h3>
+            <div style="font-weight:900;color:#0f172a;">
+              Ejecutadas / En ejecución / Asignadas / Detenidas
+            </div>
+
+            <div class="tasks-bars">
+              <div class="tb" style="--h:72%;--c:#22c55e">
+                <div class="num">203</div>
+                <div class="nm">Ejecutadas</div>
+              </div>
+              <div class="tb" style="--h:55%;--c:#60a5fa">
+                <div class="num">56</div>
+                <div class="nm">En ejecución</div>
+              </div>
+              <div class="tb" style="--h:84%;--c:#f59e0b">
+                <div class="num">125</div>
+                <div class="nm">Asignadas</div>
+              </div>
+              <div class="tb" style="--h:22%;--c:#ef4444">
+                <div class="num">15</div>
+                <div class="nm">Detenidas</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- KPI ejecución / TME -->
+          <section class="card c-kpi-ejec">
+            <h3>Efectividad de despacho…</h3>
+            <div class="kpi-row">
+              <div class="big">0.89%</div>
+              <div class="lbl">—</div>
+            </div>
+
+            <div class="kpi-col">
+              <div class="mini-kpi">
+                <div class="lbl">TME (minutos) · Tiempo Medio Ejecución</div>
+                <div class="v">155 min</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="lbl">Tiempo improductivo del día (minutos sin actividad)</div>
+                <div class="v">03:22:15</div>
+              </div>
+              <div class="mini-kpi">
+                <div class="lbl">Acumulado turno</div>
+                <div class="v">—</div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Opcional: mini interacción para “Aplicar” (solo demo)
+    document.querySelector(".btn")?.addEventListener("click", () => {
+      const tabs = document.querySelectorAll(".tab");
+      tabs.forEach(t => t.classList.remove("flash"));
+      // feedback visual muy sutil
+      document.body.animate([{filter:"brightness(1)"},{filter:"brightness(1.03)"},{filter:"brightness(1)"}], {duration:260});
+    });
+  </script>
+</body>
+</html>
